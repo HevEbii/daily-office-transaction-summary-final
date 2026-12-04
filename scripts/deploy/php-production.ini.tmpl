@@ -1,0 +1,43 @@
+; Week 16 production-like PHP settings, used by PHP inside Apache and by the queue worker and scheduler.
+; Template for scripts/deploy/ops.py (fills @@...@@) -> deploy/instances/<instance>/php.ini.
+; The development set-up uses C:\php-8.4.14\php.ini instead; the differences are listed in docs/week16/DEPLOYMENT.md.
+
+extension_dir = "@@PHP_DIR@@/ext"
+extension = fileinfo
+extension = mbstring
+extension = openssl
+extension = pdo_mysql
+extension = sodium
+; curl is not loaded here: inside Apache it fails (ISSUE-W16-001). The queue worker, which sends the
+; summary to the receiver, adds it on its command line with -d extension=curl.
+zend_extension = opcache
+
+; Code in a release folder never changes, so OPcache does not need to check file times.
+; A new release is a new folder plus an Apache restart.
+opcache.enable = 1
+opcache.enable_cli = 0
+opcache.memory_consumption = 128
+opcache.interned_strings_buffer = 16
+opcache.max_accelerated_files = 20000
+opcache.validate_timestamps = 0
+realpath_cache_size = 4096K
+realpath_cache_ttl = 600
+
+; Errors go to a protected log, never to the client.
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+error_log = "@@LOG_DIR@@/php-error.log"
+error_reporting = E_ALL & ~E_DEPRECATED
+expose_php = Off
+zend.assertions = -1
+
+; Limits. Bodies over 16 KiB are already refused by Apache; Argon2id needs about 19 MiB per sign-in.
+memory_limit = 256M
+post_max_size = 1M
+upload_max_filesize = 1M
+file_uploads = Off
+max_execution_time = 30
+max_input_time = 30
+default_socket_timeout = 10
+allow_url_include = Off
